@@ -7,6 +7,7 @@ type DetailTab = { key: string; label: ReactNode; icon?: ReactNode };
 type RecordDetailHeaderProps = {
   title: ReactNode;
   reference: ReactNode;
+  subtitle?: ReactNode;
   icon: ReactNode;
   status: { text: string; tone: BadgeProps['status'] };
   actions?: ReactNode;
@@ -16,12 +17,13 @@ type RecordDetailHeaderProps = {
 };
 
 /** Shared IES read-only record header with status, actions and section tabs. */
-export function RecordDetailHeader({ title, reference, icon, status, actions, tabs, activeTab, onTabChange }: RecordDetailHeaderProps) {
+export function RecordDetailHeader({ title, subtitle, reference, icon, status, actions, tabs, activeTab, onTabChange }: RecordDetailHeaderProps) {
   return <section className="picking-detail-header">
     <div className="picking-detail-summary">
       <div className="picking-detail-icon">{icon}</div>
       <div className="picking-detail-identity">
         <h1>{title}</h1>
+        {subtitle && <div className="record-detail-subtitle">{subtitle}</div>}
         <div className="picking-detail-reference"><span>{reference}</span><Badge status={status.tone} text={status.text}/></div>
       </div>
       {actions && <div className="picking-actions no-print">{actions}</div>}
