@@ -14,15 +14,15 @@ function formatDate(value: string) {
 }
 
 /** Shared IES activity timeline; callers supply entries in chronological order. */
-export function ActivityLog({ entries, note, renderAction }: { entries: ActivityEntry[]; note?: string; renderAction?: (entry: ActivityEntry) => ReactNode }) {
+export function ActivityLog({ entries, note, renderAction, actionPlacement = 'description' }: { actionPlacement?: 'action' | 'description'; entries: ActivityEntry[]; note?: string; renderAction?: (entry: ActivityEntry) => ReactNode }) {
   return <section className="record-activity-card no-print">
     {entries.length ? <Timeline items={[...entries].reverse().map(entry => ({
       color: '#b39b00',
       children: <div className="record-activity-row">
-        <strong className="record-activity-action">{entry.action}</strong>
+        <div className="record-activity-action"><strong>{entry.action}</strong>{actionPlacement==='action'&&renderAction?.(entry)}</div>
         <span className="record-activity-meta"><CalendarOutlined/><time dateTime={entry.at}>{formatDate(entry.at)}</time></span>
         <span className="record-activity-meta"><UserOutlined/><span>By: <strong>{entry.by}</strong></span></span>
-        <span className="record-activity-meta"><FileTextOutlined/><span>{entry.description?.startsWith('Remark: ')?<><span className="activity-remark-label">Remark: </span><span className="activity-remark-value">{entry.description.slice(8)}</span></>:entry.description || '—'}{renderAction?.(entry)}</span></span>
+        <span className="record-activity-meta"><FileTextOutlined/><span>{entry.description?.startsWith('Remark: ')?<><span className="activity-remark-label">Remark: </span><span className="activity-remark-value">{entry.description.slice(8)}</span></>:entry.description || '—'}{actionPlacement==='description'&&renderAction?.(entry)}</span></span>
       </div>
     }))}/> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No activity recorded yet"/>}
     {note && <p className="record-activity-note">{note}</p>}

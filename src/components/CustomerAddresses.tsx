@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Button, Descriptions, Empty, Select, Slider, Switch, Tabs, Typography } from 'antd';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Button, Descriptions, Empty, Slider, Switch, Typography, Tooltip } from 'antd';
 import { AimOutlined, EnvironmentOutlined, ExportOutlined } from '@ant-design/icons';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -8,6 +8,7 @@ import type { Customer } from '../Customers';
 
 type Address = Customer['addresses'][number];
 type Point = {lat:number;lng:number};
+type MapAddress = {point:Point;label:string};
 export function addressPoint(address:Address):Point|null {
  const text=String(address['Mapping Coordinate']||'').trim();
  if(!/^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$/.test(text))return null;
@@ -16,32 +17,56 @@ export function addressPoint(address:Address):Point|null {
 }
 function popup(text:string){const element=document.createElement('span');element.textContent=text;return element}
 function distance(a:Point,b:Point){const rad=Math.PI/180;const dlat=(b.lat-a.lat)*rad;const dlng=(b.lng-a.lng)*rad;const h=Math.sin(dlat/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dlng/2)**2;return 6371*2*Math.atan2(Math.sqrt(h),Math.sqrt(Math.max(0,1-h)))}
-function OutletMap({point,customer,customers}:{point:Point;customer:Customer;customers:Customer[]}) {
+function OutletMap({point,customer,customers,label,locations,mapTitle,focus}:{focus?:MapAddress|null;point:Point;customer:Customer;customers:Customer[];label?:string;locations?:MapAddress[];mapTitle?:string}) {
+ const pins=useRef<Map<string,L.Marker>>(new Map());
  const container=useRef<HTMLDivElement>(null);const map=useRef<L.Map|null>(null);const layer=useRef<L.LayerGroup|null>(null);
  const [nearby,setNearby]=useState(false);const [radius,setRadius]=useState(5);
  const candidates=customers.filter(c=>c.id!==customer.id).flatMap(c=>{const address=c.addresses.find(a=>a.Account==='Billing'&&addressPoint(a));const p=address&&addressPoint(address);return p&&distance(point,p)<=radius?[{customer:c,point:p}]:[]});
  useEffect(()=>{if(!container.current)return;const instance=L.map(container.current,{scrollWheelZoom:false}).setView(point,14);map.current=instance;
  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',maxZoom:19}).addTo(instance);
  const icon=L.divIcon({className:'customer-outlet-pin',html:'<span></span>',iconSize:[32,42],iconAnchor:[16,42]});
- L.marker(point,{icon,title:customer.name}).addTo(instance).bindPopup(popup(customer.name));
+ const addresses=locations||[{point,label:customer.name}];
+ const grouped=new Map<string,{point:Point;labels:string[]}>();
+ addresses.forEach(address=>{const key=`${address.point.lat},${address.point.lng}`;const group=grouped.get(key);if(group)group.labels.push(address.label);else grouped.set(key,{point:address.point,labels:[address.label]})});
+ grouped.forEach(address=>{const marker=L.marker(address.point,{icon,title:address.labels.join(' · ')}).addTo(instance).bindPopup(popup(address.labels.join(' · ')));address.labels.forEach(label=>pins.current.set(label,marker))});
+ if(locations&&locations.length>1)instance.fitBounds(L.latLngBounds(locations.map(address=>L.latLng(address.point.lat,address.point.lng))),{padding:[40,40],maxZoom:16});
  L.control.scale({imperial:false}).addTo(instance);layer.current=L.layerGroup().addTo(instance);
  const observer=new ResizeObserver(()=>instance.invalidateSize());observer.observe(container.current);
- return()=>{observer.disconnect();instance.remove();map.current=null;layer.current=null};
- },[point.lat,point.lng,customer.id,customer.name]);
- useEffect(()=>{const instance=map.current;const markers=layer.current;if(!instance||!markers)return;markers.clearLayers();if(!nearby)return;
+ return()=>{observer.disconnect();instance.remove();pins.current.clear();map.current=null;layer.current=null};
+ },[point.lat,point.lng,customer.id,customer.name,locations]);
+ useEffect(()=>{if(focus&&map.current){map.current.setView(focus.point,16);pins.current.get(focus.label)?.openPopup()}},[focus,locations]);
+ useEffect(()=>{const instance=map.current;const markers=layer.current;if(!instance||!markers)return;markers.clearLayers();if(!nearby||locations)return;
  const circle=L.circle(point,{radius:radius*1000,color:'#b39b00',weight:1,fillOpacity:0.06}).addTo(markers);
  candidates.forEach(c=>L.circleMarker(c.point,{radius:7,color:'#fff',weight:2,fillColor:'#b39b00',fillOpacity:1}).addTo(markers).bindPopup(popup(`${c.customer.name} · ${distance(point,c.point).toFixed(1)} km`)));
  instance.fitBounds(circle.getBounds(),{padding:[20,20],maxZoom:14});
- },[nearby,radius,point.lat,point.lng,customer.id,customer.name,customers]);
+ },[nearby,radius,point.lat,point.lng,customer.id,customer.name,customers,locations]);
  const url=`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${point.lat},${point.lng}`)}`;
- return <div className="customer-outlet-location"><div className="customer-map-heading"><h3><EnvironmentOutlined/> Outlet location</h3><div className="picking-actions no-print"><Typography.Text copyable={{text:url}}>Copy address link</Typography.Text><Button icon={<ExportOutlined/>} href={url} target="_blank" rel="noopener noreferrer">Open in Google Maps</Button></div></div>
- <div className="customer-map-wrapper"><div ref={container} className="customer-map-canvas" aria-label={`Billing location of ${customer.name}`}/><Button className="customer-map-center no-print" aria-label="Center on outlet" icon={<AimOutlined/>} onClick={()=>map.current?.setView(point,14)}/></div>
- <div className="customer-map-controls no-print"><div className="customer-nearby-control"><div><strong>Nearby customers</strong><span>{nearby?`${candidates.length} customers within ${radius} km`:`Within ${radius} km of this location`}</span></div><Switch checked={nearby} onChange={setNearby} aria-label="Show nearby customers"/></div><div className="customer-radius-control"><div><strong>Distance radius</strong><span>{radius} km</span></div><Slider min={1} max={20} value={radius} onChange={setRadius} marks={{1:'1 km',5:'5 km',10:'10 km',20:'20 km'}} tooltip={{formatter:v=>`${v} km`}} aria-label="Nearby customer distance"/></div></div>
+ return <div className="customer-outlet-location"><div className="customer-map-heading"><h3><EnvironmentOutlined/> {mapTitle||(locations?`Address locations (${locations.length})`:'Outlet location')}</h3>{!locations&&<div className="picking-actions no-print"><Typography.Text copyable={{text:url}}>Copy address link</Typography.Text><Button icon={<ExportOutlined/>} href={url} target="_blank" rel="noopener noreferrer">Open in Google Maps</Button></div>}</div>
+ <div className="customer-map-wrapper"><div ref={container} className="customer-map-canvas" aria-label={label||`Billing location of ${customer.name}`}/><Button className="customer-map-center no-print" aria-label={locations?"Show all address locations":"Center on outlet"} icon={<AimOutlined/>} onClick={()=>locations&&locations.length>1?map.current?.fitBounds(L.latLngBounds(locations.map(address=>L.latLng(address.point.lat,address.point.lng))),{padding:[40,40],maxZoom:16}):map.current?.setView(point,14)}/></div>
+ {!locations&&<div className="customer-map-controls no-print"><div className="customer-nearby-control"><div><strong>Nearby customers</strong><span>{nearby?`${candidates.length} customers within ${radius} km`:`Within ${radius} km of this location`}</span></div><Switch checked={nearby} onChange={setNearby} aria-label="Show nearby customers"/></div><div className="customer-radius-control"><div><strong>Distance radius</strong><span>{radius} km</span></div><Slider min={1} max={20} value={radius} onChange={setRadius} marks={{1:'1 km',5:'5 km',10:'10 km',20:'20 km'}} tooltip={{formatter:v=>`${v} km`}} aria-label="Nearby customer distance"/></div></div>}
  </div>;
 }
 export default function CustomerAddresses({customer,customers}:{customer:Customer;customers:Customer[]}) {
- const [tab,setTab]=useState('billing');const [selected,setSelected]=useState(0);
- const billing=customer.addresses.filter(a=>a.Account==='Billing');const shipping=customer.addresses.filter(a=>a.Account==='Shipping');
- const render=(address:Address,index:number,map:boolean)=>{const point=addressPoint(address);return <RecordInformationCard key={`${address['Billing/Shipping Address']}-${index}`} title={String(address['Billing/Shipping Address']||`${map?'Billing':'Shipping'} address`)}><Descriptions layout="horizontal" column={{xs:1,sm:2,lg:3}} items={['House No','Street No','Street Name','Province','District','Commune','Village','Hotspot','Direction','Mapping Coordinate'].map(key=>({key,label:key,children:address[key]||'—'}))}/>{map&&(point?<OutletMap point={point} customer={customer} customers={customers}/>:<Empty className="customer-map-empty" image={Empty.PRESENTED_IMAGE_SIMPLE} description="No valid coordinates supplied for this billing address"/>)}</RecordInformationCard>};
- return <><Tabs className="customer-address-tabs no-print" activeKey={tab} onChange={setTab} items={[{key:'billing',label:`Billing (${billing.length})`},{key:'shipping',label:`Shipping (${shipping.length})`}]}/>{tab==='billing'?<>{billing.length>1&&<Select aria-label="Billing address" className="customer-billing-selector" value={selected} onChange={setSelected} options={billing.map((a,i)=>({value:i,label:String(a['Billing/Shipping Address'])}))}/>} {billing.length?render(billing[selected]||billing[0],selected,true):<RecordInformationCard title="Billing address"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No billing address supplied"/></RecordInformationCard>}</>:shipping.length?shipping.map((a,i)=>render(a,i,false)):<RecordInformationCard title="Shipping addresses"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No shipping addresses supplied"/></RecordInformationCard>}</>;
+ const [mapVisible,setMapVisible]=useState(false);
+ const [focusedAddress,setFocusedAddress]=useState<MapAddress|null>(null);
+ const mapSection=useRef<HTMLDivElement>(null);
+ useEffect(()=>{if(mapVisible&&focusedAddress)mapSection.current?.scrollIntoView({behavior:'smooth',block:'start'})},[mapVisible,focusedAddress]);
+ const billing=customer.addresses.filter(a=>a.Account==='Billing');
+ const shipping=customer.addresses.filter(a=>a.Account==='Shipping').sort((a,b)=>String(a['Billing/Shipping Address']||'').localeCompare(String(b['Billing/Shipping Address']||''),'en',{numeric:true,sensitivity:'base'}));
+ const locations=useMemo(()=>customer.addresses.filter(address=>address.Account==='Billing'||address.Account==='Shipping').flatMap(address=>{const point=addressPoint(address);return point?[{point,label:`${address.Account} · ${address['Billing/Shipping Address']||'Address'}`}]:[]}),[customer.addresses]);
+ const render=(address:Address,index:number)=>{
+  const addressKey=`${address.Account}-${address['Billing/Shipping Address']}-${index}`;
+  const title=String(address['Billing/Shipping Address']||`${address.Account} address`);
+  const point=addressPoint(address);
+  const fullAddress=['House No','Street No','Street Name','Village','Commune','District','Province'].map(key=>String(address[key]||'').trim()).filter(Boolean).join(', ');
+  return <section key={addressKey} className="customer-shipping-entry" aria-label={title}><div className="customer-shipping-entry-header"><h3>{title}</h3><Tooltip title={point?undefined:'No valid coordinates supplied for this address'}><Button className="no-print" icon={<EnvironmentOutlined/>} disabled={!point} onClick={()=>{if(point){setFocusedAddress({point,label:`${address.Account} · ${address['Billing/Shipping Address']||'Address'}`});setMapVisible(true)}}}>View on Map</Button></Tooltip></div><Descriptions layout="horizontal" column={{xs:1,sm:2,lg:3}} items={[{key:'fullAddress',label:'Full Address',span:2,children:fullAddress||'—'},{key:'coordinates',label:'Latitude and Longitude',children:address['Mapping Coordinate']||'—'},...['Hotspot','Direction'].map(key=>({key,label:key,children:address[key]||'—'}))]}/></section>;
+ };
+ const group=(name:string,addresses:Address[])=><RecordInformationCard title={`${name} Addresses (${addresses.length})`}>
+  {addresses.length?<div className="customer-shipping-group">{addresses.map(render)}</div>:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`No ${name.toLowerCase()} addresses supplied`}/>}
+ </RecordInformationCard>;
+ return <>
+  <div className="customer-address-map-toolbar no-print"><span>Billing & shipping locations</span><Tooltip title={locations.length?undefined:'No valid address coordinates supplied'}><span className="customer-map-toggle"><EnvironmentOutlined/><span>Map View</span><Switch size="small" checked={mapVisible&&locations.length>0} disabled={!locations.length} aria-label="Map View for all billing and shipping addresses" onChange={setMapVisible}/></span></Tooltip></div>
+  {mapVisible&&locations.length>0&&<div ref={mapSection} className="customer-address-shared-map"><RecordInformationCard title="Address Map"><OutletMap focus={focusedAddress} point={locations[0].point} customer={customer} customers={customers} locations={locations} label="All billing and shipping address locations" mapTitle={`Billing & shipping locations (${locations.length})`}/>{locations.length<billing.length+shipping.length&&<p className="customer-shipping-map-note">{billing.length+shipping.length-locations.length} address(es) without valid coordinates cannot be shown on the map.</p>}</RecordInformationCard></div>}
+  {group('Billing',billing)}{group('Shipping',shipping)}
+ </>;
 }

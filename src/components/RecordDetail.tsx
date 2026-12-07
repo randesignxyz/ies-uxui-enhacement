@@ -35,6 +35,6 @@ export function RecordDetailHeader({ title, subtitle, reference, icon, status, a
 }
 
 /** Titled information card for inline Ant Design Descriptions. */
-export function RecordInformationCard({ title, children }: { title: ReactNode; children: ReactNode }) {
-  return <section className="picking-panel picking-information-card"><h2>{title}</h2>{children}</section>;
+export function RecordInformationCard({ title, actions, children }: { title: ReactNode; actions?: ReactNode; children: ReactNode }) {
+  return <section className="picking-panel picking-information-card"><h2 className={actions ? 'record-information-heading-actions' : undefined}>{title}{actions && <span className="picking-actions no-print">{actions}</span>}</h2>{children}</section>;
 }
