@@ -60,7 +60,7 @@ export default function Customers({ onBack }: { onBack: () => void }) {
    {advanced&&<Select className="customer-region" aria-label="Region" placeholder="All regions" allowClear value={region} onChange={v=>{setRegion(v);setPage(1)}} options={[...new Set(customers.map(c=>c.region).filter(Boolean))].sort().map(value=>({value,label:value}))}/>}
    <div className="picking-status-tabs" role="group" aria-label="Customer code group">{['All','SD','C','L','P'].map(value=><Button key={value} className={customerGroup===value?'active':''} aria-pressed={customerGroup===value} onClick={()=>{setCustomerGroup(value);setPage(1)}}>{value}<span>{customers.filter(c=>value==='All'||c.id.toUpperCase().startsWith(value)).length}</span></Button>)}</div></div>
    <Table rowKey="id" size="small" columns={columns} dataSource={filtered} scroll={{x:1500}} pagination={{current:page,pageSize,onChange:(p,size)=>{setPage(p);setPageSize(size)},showSizeChanger:true,pageSizeOptions:[10,20,50,100],showTotal:(total,range)=>`${range[0]}-${range[1]} of ${total} items`}}/>
-  </section><p className="customer-data-note">Demo data from customer_report · {customers.length} customers · {customers.reduce((count,c)=>count+c.addresses.length,0)} billing / shipping addresses</p></div>
+  </section></div>
   {current&&<CustomerDetail key={current.id} customer={current} customers={customers} onSave={updated=>setCustomers(rows=>rows.map(row=>row.id===updated.id?updated:row))}/>}
  </div>;
 }

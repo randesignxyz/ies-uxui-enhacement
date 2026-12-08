@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Checkbox, Empty, Modal } from 'antd';
-import { AimOutlined } from '@ant-design/icons';
+import { Button, Checkbox, Empty, Input, Modal } from 'antd';
+import { AimOutlined, SearchOutlined } from '@ant-design/icons';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { addressPoint } from './CustomerAddresses';
 import type { Customer } from '../Customers';
 
 export default function CustomerListMap({customers,allCustomers,open,onClose}:{customers:Customer[];allCustomers:Customer[];open:boolean;onClose:()=>void}) {
+ const [query,setQuery]=useState('');
  const [ready,setReady]=useState(false);
  const [hiddenSEs,setHiddenSEs]=useState<string[]>([]);
  const [codeGroup,setCodeGroup]=useState('All');
@@ -24,7 +25,11 @@ export default function CustomerListMap({customers,allCustomers,open,onClose}:{c
   return new Map(names.map((name,index)=>[name,palette[index]||`hsl(${Math.round(index*137.508)%360}, 65%, 38%)`]));
  },[allCustomers]);
  const legend=useMemo(()=>[...new Set(points.map(p=>p.customer.salesperson||'Unassigned'))].sort((a,b)=>a.localeCompare(b)).map(name=>({name,color:colors.get(name)||'#64748b',count:points.filter(p=>(p.customer.salesperson||'Unassigned')===name).length})),[points,colors]);
- const visiblePoints=useMemo(()=>points.filter(p=>!hiddenSEs.includes(p.customer.salesperson||'Unassigned')&&(codeGroup==='All'||p.customer.id.toUpperCase().startsWith(codeGroup))),[points,hiddenSEs,codeGroup]);
+ const searchedPoints=useMemo(()=>{
+  const term=query.trim().toLocaleLowerCase();
+  return term?points.filter(({customer,address})=>[customer.id,customer.name,customer.salesperson,...Object.values(address)].join(' ').toLocaleLowerCase().includes(term)):points;
+ },[points,query]);
+ const visiblePoints=useMemo(()=>searchedPoints.filter(p=>!hiddenSEs.includes(p.customer.salesperson||'Unassigned')&&(codeGroup==='All'||p.customer.id.toUpperCase().startsWith(codeGroup))),[searchedPoints,hiddenSEs,codeGroup]);
  const selectedCount=legend.filter(item=>!hiddenSEs.includes(item.name)).length;
  const resetView=()=>{if(!map.current||!visiblePoints.length)return;map.current.fitBounds(L.latLngBounds(visiblePoints.map(p=>L.latLng(p.point.lat,p.point.lng))),{padding:[40,40],maxZoom:15})};
  useEffect(()=>{
@@ -54,11 +59,12 @@ export default function CustomerListMap({customers,allCustomers,open,onClose}:{c
   fit();const observer=new ResizeObserver(()=>instance.invalidateSize());observer.observe(container.current);
   return()=>{observer.disconnect();instance.remove();map.current=null};
  },[open,ready,points,visiblePoints,colors]);
- return <Modal title={`Customer Map (${visiblePoints.length} of ${customers.length})`} open={open} onCancel={onClose} footer={<Button onClick={onClose}>Close</Button>} width={1200} destroyOnClose afterOpenChange={value=>{setReady(value);if(!value){setHiddenSEs([]);setCodeGroup('All')}}}>
-  <div className="picking-status-tabs customer-map-code-filters" role="group" aria-label="Map customer code group">{['All','SD','C','L','P'].map(group=><Button key={group} className={codeGroup===group?'active':''} aria-pressed={codeGroup===group} onClick={()=>setCodeGroup(group)}>{group}<span>{points.filter(p=>!hiddenSEs.includes(p.customer.salesperson||'Unassigned')&&(group==='All'||p.customer.id.toUpperCase().startsWith(group))).length}</span></Button>)}</div>
+ return <Modal title={`Customer Map (${visiblePoints.length} of ${customers.length})`} open={open} onCancel={onClose} footer={<Button onClick={onClose}>Close</Button>} width={1200} destroyOnClose afterOpenChange={value=>{setReady(value);if(!value){setHiddenSEs([]);setCodeGroup('All');setQuery('')}}}>
+  <Input className="customer-map-search" aria-label="Search customers on map" placeholder="Search customers" prefix={<SearchOutlined/>} allowClear value={query} onChange={event=>setQuery(event.target.value)}/>
+  <div className="picking-status-tabs customer-map-code-filters" role="group" aria-label="Map customer code group">{['All','SD','C','L','P'].map(group=><Button key={group} className={codeGroup===group?'active':''} aria-pressed={codeGroup===group} onClick={()=>setCodeGroup(group)}>{group}<span>{searchedPoints.filter(p=>!hiddenSEs.includes(p.customer.salesperson||'Unassigned')&&(group==='All'||p.customer.id.toUpperCase().startsWith(group))).length}</span></Button>)}</div>
   {points.length?<div className="customer-list-map-layout">
    <aside className="customer-map-se-sidebar" aria-label="Salespeople"><h3>Salespeople <span>({selectedCount} of {legend.length})</span></h3><div className="customer-map-se-select-all"><Checkbox checked={selectedCount===legend.length} indeterminate={selectedCount>0&&selectedCount<legend.length} onChange={event=>setHiddenSEs(event.target.checked?[]:legend.map(item=>item.name))}>Select all</Checkbox></div><ul className="customer-map-se-list">{legend.map(item=><li key={item.name}><Checkbox className="customer-map-se-checkbox" checked={!hiddenSEs.includes(item.name)} onChange={event=>setHiddenSEs(names=>event.target.checked?names.filter(name=>name!==item.name):[...names,item.name])}><span className="customer-map-se-option"><i className="customer-map-legend-dot" style={{background:item.color}} aria-hidden="true"/><span className="customer-map-se-name">{item.name}</span><span className="customer-map-se-count" aria-label={`${item.count} customers`}>{item.count}</span></span></Checkbox></li>)}</ul></aside>
-   <div className="customer-map-wrapper"><div ref={container} className="customer-map-canvas customer-list-map-canvas" aria-label="Selected salesperson customer locations"/>{!visiblePoints.length&&<div className="customer-map-no-selection">{selectedCount===0?'No salespeople selected':'No customers match this group'}</div>}<Button className="customer-map-center" icon={<AimOutlined/>} aria-label="Show selected customer locations" disabled={!visiblePoints.length} onClick={resetView}/></div>
+   <div className="customer-map-wrapper"><div ref={container} className="customer-map-canvas customer-list-map-canvas" aria-label="Selected salesperson customer locations"/>{!visiblePoints.length&&<div className="customer-map-no-selection">{selectedCount===0?'No salespeople selected':'No customers match your search or filters'}</div>}<Button className="customer-map-center" icon={<AimOutlined/>} aria-label="Show selected customer locations" disabled={!visiblePoints.length} onClick={resetView}/></div>
   </div>:<Empty description="No customer coordinates available"/>}
  </Modal>;
 }

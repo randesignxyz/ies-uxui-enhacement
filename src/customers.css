@@ -70,7 +70,7 @@
 
 .customer-shipping-map-note{margin:0;padding:0 18px 14px;font-size:12px;color:#888}
 
-.customer-address-map-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;font-size:13px;color:#606060}
+.customer-address-map-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:16px;font-size:13px;color:#606060}
 
 .customer-address-shared-map{scroll-margin-top:16px}
 
@@ -123,3 +123,5 @@
 .customer-map-code-filters{margin-bottom:16px;flex-wrap:wrap}
 
 .customer-detail .customer-outlet-information .picking-information-card>.ant-descriptions .ant-descriptions-row:last-child>td{padding-bottom:16px}
+
+.customer-map-search{margin-bottom:16px}
