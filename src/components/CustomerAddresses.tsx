@@ -48,9 +48,6 @@ function OutletMap({point,customer,customers,label,locations,mapTitle,focus}:{fo
 }
 export default function CustomerAddresses({customer,customers}:{customer:Customer;customers:Customer[]}) {
  const [mapVisible,setMapVisible]=useState(false);
- const [focusedAddress,setFocusedAddress]=useState<MapAddress|null>(null);
- const mapSection=useRef<HTMLDivElement>(null);
- useEffect(()=>{if(mapVisible&&focusedAddress)mapSection.current?.scrollIntoView({behavior:'smooth',block:'start'})},[mapVisible,focusedAddress]);
  const billing=customer.addresses.filter(a=>a.Account==='Billing');
  const shipping=customer.addresses.filter(a=>a.Account==='Shipping').sort((a,b)=>String(a['Billing/Shipping Address']||'').localeCompare(String(b['Billing/Shipping Address']||''),'en',{numeric:true,sensitivity:'base'}));
  const locations=useMemo(()=>customer.addresses.filter(address=>address.Account==='Billing'||address.Account==='Shipping').flatMap(address=>{const point=addressPoint(address);return point?[{point,label:`${address.Account} · ${address['Billing/Shipping Address']||'Address'}`}]:[]}),[customer.addresses]);
@@ -59,14 +56,16 @@ export default function CustomerAddresses({customer,customers}:{customer:Custome
   const title=String(address['Billing/Shipping Address']||`${address.Account} address`);
   const point=addressPoint(address);
   const fullAddress=['House No','Street No','Street Name','Village','Commune','District','Province'].map(key=>String(address[key]||'').trim()).filter(Boolean).join(', ');
-  return <section key={addressKey} className="customer-shipping-entry" aria-label={title}><div className="customer-shipping-entry-header"><h3>{title}</h3><Tooltip title={point?undefined:'No valid coordinates supplied for this address'}><Button className="no-print" icon={<EnvironmentOutlined/>} disabled={!point} onClick={()=>{if(point){setFocusedAddress({point,label:`${address.Account} · ${address['Billing/Shipping Address']||'Address'}`});setMapVisible(true)}}}>View on Map</Button></Tooltip></div><Descriptions layout="horizontal" column={{xs:1,sm:2,lg:3}} items={[{key:'fullAddress',label:'Full Address',span:2,children:fullAddress||'—'},{key:'coordinates',label:'Latitude and Longitude',children:address['Mapping Coordinate']||'—'},...['Hotspot','Direction'].map(key=>({key,label:key,children:address[key]||'—'}))]}/></section>;
+  const location=point?`${point.lat},${point.lng}`:fullAddress;
+  const mapUrl=location?`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`:'';
+  return <section key={addressKey} className="customer-shipping-entry" aria-label={title}><div className="customer-shipping-entry-header"><h3>{title}</h3><span className="customer-full-address-actions no-print">{mapUrl&&<Typography.Text copyable={{text:mapUrl,tooltips:['Copy map link','Copied']}}>Copy link</Typography.Text>}<Tooltip title={mapUrl?undefined:'No location supplied for this address'}><Button size="small" icon={<EnvironmentOutlined/>} disabled={!mapUrl} href={mapUrl||undefined} target="_blank" rel="noopener noreferrer">View on Map</Button></Tooltip></span></div><Descriptions layout="horizontal" column={{xs:1,sm:2,lg:3}} items={[{key:'fullAddress',label:'Full Address',span:{xs:1,sm:2,lg:2},children:fullAddress||'—'},{key:'Hotspot',label:'Hotspot',span:{xs:1,sm:2,lg:1},children:address.Hotspot||'—'},{key:'Direction',label:'Direction',span:{xs:1,sm:1,lg:2},children:address.Direction||'—'},{key:'coordinates',label:'Latitude and Longitude',children:address['Mapping Coordinate']||'—'}]}/></section>;
  };
  const group=(name:string,addresses:Address[])=><RecordInformationCard title={`${name} Addresses (${addresses.length})`}>
   {addresses.length?<div className="customer-shipping-group">{addresses.map(render)}</div>:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`No ${name.toLowerCase()} addresses supplied`}/>}
  </RecordInformationCard>;
  return <>
   <div className="customer-address-map-toolbar no-print"><Tooltip title={locations.length?undefined:'No valid address coordinates supplied'}><span className="customer-map-toggle"><EnvironmentOutlined/><span>Map View</span><Switch size="small" checked={mapVisible&&locations.length>0} disabled={!locations.length} aria-label="Map View for all billing and shipping addresses" onChange={setMapVisible}/></span></Tooltip></div>
-  {mapVisible&&locations.length>0&&<div ref={mapSection} className="customer-address-shared-map"><RecordInformationCard title="Address Map"><OutletMap focus={focusedAddress} point={locations[0].point} customer={customer} customers={customers} locations={locations} label="All billing and shipping address locations" mapTitle={`Billing & shipping locations (${locations.length})`}/>{locations.length<billing.length+shipping.length&&<p className="customer-shipping-map-note">{billing.length+shipping.length-locations.length} address(es) without valid coordinates cannot be shown on the map.</p>}</RecordInformationCard></div>}
+  {mapVisible&&locations.length>0&&<div className="customer-address-shared-map"><RecordInformationCard title="Address Map"><OutletMap point={locations[0].point} customer={customer} customers={customers} locations={locations} label="All billing and shipping address locations" mapTitle={`Billing & shipping locations (${locations.length})`}/>{locations.length<billing.length+shipping.length&&<p className="customer-shipping-map-note">{billing.length+shipping.length-locations.length} address(es) without valid coordinates cannot be shown on the map.</p>}</RecordInformationCard></div>}
   {group('Billing',billing)}{group('Shipping',shipping)}
  </>;
 }
