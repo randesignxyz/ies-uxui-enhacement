@@ -6,6 +6,15 @@ const prefixes=['+855','+66','+84','+86','+65','+60','+62','+63','+81','+82','+1
 export function formatPhone(value:string):string{
  return (value.replace(/\D/g,'').match(/.{1,3}/g)||[]).join(' ');
 }
+export function formatCustomerPhone(raw:string):string{
+  const trimmed=raw.trim();
+  const prefixMatch=trimmed.match(/^(\+\d{1,3})\s*(.*)$/);
+  const digits=(prefixMatch?prefixMatch[2]:trimmed).replace(/\D/g,'');
+  if(!digits)return trimmed;
+  const formatted=digits.length>=7&&digits.length<=10?digits.replace(/^(\d{3})(\d{3})(\d+)$/,'$1 $2 $3'):formatPhone(digits);
+  return prefixMatch?`${prefixMatch[1]} ${formatted}`:formatted;
+}
+
 export default function PhoneInput({value,onChange,onBlur,placeholder,...props}:InputProps){
  const text=String(value||'');
  const matched=[...prefixes].sort((a,b)=>b.length-a.length).find(prefix=>text.startsWith(prefix));

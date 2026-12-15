@@ -1,0 +1,37 @@
+.customer-list-2-detail .customer-request-documents{padding:14px 18px 18px}.customer-list-2-detail .customer-request-documents h3{font-size:13px;font-weight:600;margin:0 0 12px}.customer-list-2-detail .customer-request-documents .ant-table-wrapper+h3{margin-top:20px}.customer-list-2-detail .ant-descriptions-item-content{overflow-wrap:anywhere}
+
+
+.customer-list-2-detail .customer-request-grid {
+ display: grid;
+ grid-template-columns: repeat(3, minmax(0, 1fr));
+ column-gap: 24px;
+ padding: 14px 18px 0;
+}
+.customer-list-2-detail .customer-request-grid>.ant-descriptions {min-width: 0}
+.customer-list-2-detail .customer-request-grid .ant-descriptions-row>td {padding-bottom: 14px}
+@media(max-width:767px) {
+ .customer-list-2-detail .customer-request-grid {grid-template-columns: minmax(0, 1fr)}
+}
+@media print {
+ .customer-list-2-detail .customer-request-grid {padding: 8px 0}
+}
+
+/* Match label space to each column's longest label, keeping values aligned. */
+.customer-request-grid>.ant-descriptions:nth-child(1) {--request-label-width: 96px}
+.customer-request-grid>.ant-descriptions:nth-child(2) {--request-label-width: 76px}
+.customer-request-grid>.ant-descriptions:nth-child(3) {--request-label-width: 104px}
+.customer-detail .customer-list-2-detail .customer-request-grid .ant-descriptions .ant-descriptions-item-label {
+ width: var(--request-label-width);
+ flex: 0 0 var(--request-label-width);
+ white-space: nowrap;
+}
+.customer-list-2-detail .customer-request-grid .ant-descriptions-item-content {min-width: 0}
+.customer-list-2-detail .customer-request-grid a[href^="tel:"] {white-space: nowrap}
+@media(max-width:767px) {
+ .customer-request-grid>.ant-descriptions:nth-child(n) {--request-label-width: 104px}
+}
+
+.customer-requirement-files{display:flex;align-items:center;gap:8px;min-width:0}
+.customer-requirement-file-links{display:flex;flex:1;flex-direction:column;gap:4px;min-width:0}
+.customer-requirement-files>.ant-btn{flex-shrink:0}
+.customer-requirement-files a{display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}

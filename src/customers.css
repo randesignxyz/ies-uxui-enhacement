@@ -406,7 +406,17 @@
     padding: 16px 18px 0
 }
 
+.customer-full-address-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 .customer-shipping-entry-header h3 {
+    flex: 1 1 160px;
+    min-width: 0;
+    overflow-wrap: anywhere;
     margin: 0;
     font-size: 13px;
     font-weight: 600;
@@ -415,6 +425,10 @@
 
 .customer-shipping-entry>.ant-descriptions {
     padding: 14px 18px 0
+}
+
+.customer-detail .customer-shipping-entry .ant-descriptions-row>td {
+    padding-bottom: 14px;
 }
 
 .customer-map-search{margin-bottom:16px}
@@ -426,7 +440,7 @@
 .customer-detail .customer-credit-terms .ant-descriptions-item-label{width:185px;flex:0 0 185px}
 .customer-detail .customer-delivery-settings .ant-descriptions-item-label{width:255px;flex:0 0 255px}
 .customer-detail .customer-tax-information .ant-descriptions-item-label{width:auto;flex:none}
-@media(max-width:575px){.customer-detail .picking-information-card .ant-descriptions-item-label{width:140px;flex:0 0 140px}.customer-detail .customer-shipping-entry .ant-descriptions-item-label{width:160px;flex:0 0 160px}}
+@media(max-width:575px){.customer-detail .picking-information-card .ant-descriptions-item-label{width:140px;flex:0 0 140px}.customer-detail .customer-shipping-entry .ant-descriptions-item-label{width:min(160px,45%);flex:0 0 min(160px,45%)}}
 .customer-space-photos-cell{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .customer-space-thumbs{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .customer-space-thumbs .ant-image-img{object-fit:cover;border-radius:6px;border:1px solid #e5e5e5}
@@ -827,8 +841,8 @@
     }
 
     .customer-detail .customer-shipping-entry .ant-descriptions-item-label {
-        width: 160px;
-        flex: 0 0 160px
+        width: min(160px, 45%);
+        flex: 0 0 min(160px, 45%)
     }
 }
 
@@ -971,3 +985,58 @@
         display: block !important
     }
 }
+/* Profile information follows Request Information's compact inline labels.
+   Keep existing field grids and allow values, rather than labels, to wrap. */
+.customer-detail .picking-information-card .ant-descriptions .ant-descriptions-item-label {
+ width: 112px;
+ flex: 0 0 112px;
+ white-space: nowrap;
+}
+.customer-detail .picking-information-card .ant-descriptions .ant-descriptions-item-content {
+ min-width: 0;
+ overflow-wrap: anywhere;
+}
+.customer-detail .picking-information-card .ant-descriptions-row>td {padding-bottom: 14px}
+.customer-detail .picking-information-card .customer-business-information .ant-descriptions-item-label {
+ width: 174px;
+ flex-basis: 174px;
+}
+.customer-detail .customer-owner-information .picking-information-card .ant-descriptions-item-label {
+ width: 140px;
+ flex-basis: 140px;
+}
+.customer-detail .picking-information-card .customer-credit-terms .ant-descriptions-item-label {
+ width: 136px;
+ flex-basis: 136px;
+}
+.customer-detail .picking-information-card .customer-delivery-settings .ant-descriptions-item-label {
+ width: 158px;
+ flex-basis: 158px;
+}
+.customer-detail .picking-information-card .customer-purchase-information .ant-descriptions-item-label {
+ width: 144px;
+ flex-basis: 144px;
+}
+.customer-detail .picking-information-card .customer-shipping-entry .ant-descriptions-item-label {
+ width: 104px;
+ flex-basis: 104px;
+}
+
+/* Keep profile identity and section navigation together beneath record tabs. */
+.customer-workspace .customer-detail>.picking-detail-header {
+ position: sticky;
+ top: var(--customer-tabs-height, 60px);
+ z-index: 24;
+ background: #fff;
+ box-shadow: 0 4px 8px rgb(0 0 0 / 4%);
+}
+@media print {
+ .customer-workspace .customer-detail>.picking-detail-header {
+  position: static;
+  box-shadow: none;
+ }
+}
+
+.customer-attachment-preview-pdf{display:block;width:100%;height:68vh;border:1px solid #eee;border-radius:8px}
+.customer-attachment-preview-text{max-height:68vh;overflow:auto;margin:0;padding:16px;background:#fafafa;border:1px solid #eee;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+.customer-attachment-preview-loading{display:grid;place-items:center;min-height:200px}

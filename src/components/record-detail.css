@@ -28,3 +28,16 @@
 .record-detail-subtitle{font-size:13px;color:#777;line-height:1.6;margin:-6px 0 10px;overflow-wrap:anywhere}
 
 .record-information-heading-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+
+.record-detail-identity-label{margin-bottom:6px;color:#68707d;font-size:13px;font-weight:500;line-height:20px}
+
+.record-detail-name-label{margin-bottom:4px;color:#929292;font-size:13px;font-weight:400;line-height:20px}
+.record-detail-subtitle.record-detail-subtitle-labeled{margin-top:0}
+
+.record-detail-business-names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px;margin-bottom:14px}
+.record-detail-business-names>div{min-width:0}
+.picking-detail .record-detail-business-names h1{margin:0}
+.record-detail-business-name-kh{font-family:"Kantumruy Pro",Arial,sans-serif;font-size:22px;font-weight:600;line-height:1.5;color:#262626;overflow-wrap:anywhere}
+.record-detail-business-names-with-id{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(130px,.6fr)}
+.record-detail-customer-id{font-size:16px;font-weight:600;line-height:1.5;color:#262626;overflow-wrap:anywhere}
+@media(max-width:767px){.record-detail-business-names{grid-template-columns:minmax(0,1fr)}}

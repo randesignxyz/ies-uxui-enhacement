@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Button, Empty, Popconfirm, Table, message } from 'antd';
 import { DeleteOutlined, DownloadOutlined, UploadOutlined } from '@ant-design/icons';
+import AttachmentPreview from './AttachmentPreview';
 import { RecordInformationCard } from './RecordDetail';
 import type { Customer } from '../Customers';
 
@@ -12,13 +13,51 @@ export type CustomerAttachment = {
   url: string;
   uploadedBy: string;
   uploadedAt: string;
+  requirementId?: string;
 };
 
-const acceptedExtensions = ['.pdf', '.jpg', '.jpeg', '.png', '.webp', '.gif', '.doc', '.docx', '.xls', '.xlsx', '.csv', '.txt'];
+export const acceptedExtensions = ['.doc', '.docx', '.xls', '.xlsx', '.csv', '.txt', '.pdf'];
 
 function fileTypeLabel(file: File) {
   const ext = file.name.split('.').pop()?.trim().toUpperCase();
   return ext || file.type || 'File';
+}
+
+export async function readCustomerAttachments(files: File[], requirementId?: string) {
+  const added: CustomerAttachment[] = [];
+  const errors: string[] = [];
+    for (const file of files) {
+      const lower = file.name.toLowerCase();
+      if (!acceptedExtensions.some(ext => lower.endsWith(ext))) {
+        errors.push(`${file.name}: choose a DOC/DOCX, XLS/XLSX, CSV, TXT, or PDF file.`);
+        continue;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        errors.push(`${file.name}: maximum size is 10 MB.`);
+        continue;
+      }
+      try {
+        const url = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () => reject(reader.error);
+          reader.readAsDataURL(file);
+        });
+        added.push({
+          id: crypto.randomUUID(),
+          name: file.name,
+          type: fileTypeLabel(file),
+          size: file.size,
+          url,
+          uploadedBy: 'Admin Admin',
+          uploadedAt: new Date().toISOString(),
+          ...(requirementId ? { requirementId } : {}),
+        });
+      } catch {
+        errors.push(`Could not load ${file.name}.`);
+      }
+    }
+  return { added, errors };
 }
 
 function formatBytes(bytes: number) {
@@ -38,42 +77,14 @@ function formatUploadedAt(value: string) {
 /** Uploadable customer attachments table stored for the demo session. */
 export default function CustomerAttachments({ customer, onSave }: { customer: Customer; onSave: (customer: Customer) => void }) {
   const input = useRef<HTMLInputElement>(null);
+  const [previewFile, setPreviewFile] = useState<CustomerAttachment>();
   const [uploading, setUploading] = useState(false);
   const attachments = customer.attachments || [];
 
   const upload = async (files: File[]) => {
     setUploading(true);
-    const added: CustomerAttachment[] = [];
-    for (const file of files) {
-      const lower = file.name.toLowerCase();
-      if (!acceptedExtensions.some(ext => lower.endsWith(ext))) {
-        message.error(`${file.name}: choose a PDF, image, Word, Excel, CSV, or TXT file.`);
-        continue;
-      }
-      if (file.size > 10 * 1024 * 1024) {
-        message.error(`${file.name}: maximum size is 10 MB.`);
-        continue;
-      }
-      try {
-        const url = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result));
-          reader.onerror = () => reject(reader.error);
-          reader.readAsDataURL(file);
-        });
-        added.push({
-          id: crypto.randomUUID(),
-          name: file.name,
-          type: fileTypeLabel(file),
-          size: file.size,
-          url,
-          uploadedBy: 'Admin Admin',
-          uploadedAt: new Date().toISOString(),
-        });
-      } catch {
-        message.error(`Could not load ${file.name}.`);
-      }
-    }
+    const { added, errors } = await readCustomerAttachments(files);
+    errors.forEach(error => message.error(error));
     if (added.length) {
       onSave({
         ...customer,
@@ -117,6 +128,7 @@ export default function CustomerAttachments({ customer, onSave }: { customer: Cu
         </Button>
       }
     >
+      <AttachmentPreview file={previewFile} onClose={() => setPreviewFile(undefined)}/>
       <input
         ref={input}
         type="file"
@@ -131,7 +143,7 @@ export default function CustomerAttachments({ customer, onSave }: { customer: Cu
         }}
       />
       <p className="customer-data-note customer-attachments-note no-print">
-        PDF, JPG, PNG, WebP, DOC/DOCX, XLS/XLSX, CSV or TXT · Up to 10 MB per file · Stored for this demo session
+        DOC/DOCX, XLS/XLSX, CSV, TXT or PDF · Up to 10 MB per file · Stored for this demo session
       </p>
       <Table
         rowKey="id"
@@ -145,7 +157,7 @@ export default function CustomerAttachments({ customer, onSave }: { customer: Cu
             title: 'File name',
             dataIndex: 'name',
             render: (name: string, record: CustomerAttachment) => (
-              <a href={record.url} download={name}>
+              <a href={record.url} title={`View ${name}`} onClick={event => { event.preventDefault(); setPreviewFile(record); }}>
                 {name}
               </a>
             ),

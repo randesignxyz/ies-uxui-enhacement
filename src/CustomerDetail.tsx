@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Button, Descriptions, Drawer, Form, Input, Typography, Tag, Table, Empty, Modal, Alert, Tooltip, message, Segmented } from 'antd';
 import { BankOutlined, ReloadOutlined, SyncOutlined, ClockCircleOutlined, EditOutlined, FileTextOutlined, PaperClipOutlined, PictureOutlined, RiseOutlined, UserOutlined } from '@ant-design/icons';
 import { RecordDetailHeader, RecordInformationCard } from './components/RecordDetail';
@@ -8,10 +8,10 @@ import CustomerAttachments from './components/CustomerAttachments';
 import CustomerPosm from './components/CustomerPosm';
 import CustomerSpaceReserve from './components/CustomerSpaceReserve';
 import CustomerAddresses from './components/CustomerAddresses';
-import { formatPhone } from './components/PhoneInput';
+import { formatCustomerPhone } from './components/PhoneInput';
 import type { Customer } from './Customers';
 
-export default function CustomerDetail({ customer, customers, onSave }: { customer: Customer; customers: Customer[]; onSave: (customer: Customer) => void }) {
+export default function CustomerDetail({ customer, customers, onSave, additionalDetails, attachmentDetails, detailConfig }: { customer: Customer; customers: Customer[]; onSave: (customer: Customer) => void; additionalDetails?: ReactNode; attachmentDetails?: ReactNode; detailConfig?: {tabs:{key:string;label:string;icon?:ReactNode}[]; hideActions?:boolean} }) {
  const [tab,setTab]=useState('details');
  const emptySection=(title:string,columns:string[],description:string)=><RecordInformationCard title={title}><Table size="small" pagination={false} scroll={{x:700}} dataSource={[]} columns={columns.map(label=>({title:label,key:label}))} locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={description}/>}}/></RecordInformationCard>;
  const [editing,setEditing]=useState(false);
@@ -21,14 +21,6 @@ export default function CustomerDetail({ customer, customers, onSave }: { custom
  const [visitsView,setVisitsView]=useState('plan');
  const [form]=Form.useForm();
  const value=(field:string)=>field==='Payment Terms'?customer.fields['Payment Terms']??customer.fields['Payment Term']:customer.fields[field];
- const formatCustomerPhone=(raw:string)=>{
-  const trimmed=raw.trim();
-  const prefixMatch=trimmed.match(/^(\+\d{1,3})\s*(.*)$/);
-  const digits=(prefixMatch?prefixMatch[2]:trimmed).replace(/\D/g,'');
-  if(!digits)return trimmed;
-  const formatted=digits.length>=7&&digits.length<=10?digits.replace(/^(\d{3})(\d{3})(\d+)$/,'$1 $2 $3'):formatPhone(digits);
-  return prefixMatch?`${prefixMatch[1]} ${formatted}`:formatted;
- };
  const renderPhones=(raw:unknown)=>{
   const phones=String(raw||'')
    .split(/[,;/]+/)
@@ -44,10 +36,11 @@ export default function CustomerDetail({ customer, customers, onSave }: { custom
   if(typeof v==='boolean')return v?'Yes':'No';
   return v;
  };
- const card=(title:string,fields:string[],className?:string)=><RecordInformationCard title={title}><Descriptions className={className} layout="horizontal" column={{xs:1,sm:2,lg:3}} items={fields.map(field=>({key:field,label:field,children:show(field)}))}/></RecordInformationCard>;
+ const fieldLabels:Record<string,string>={'Effective Discount Groups':'Discount Groups','Allow Partial Delivery of Sales Order':'Partial Delivery (Order)','Allow Partial Delivery per Row':'Partial Delivery (Item)','Endorsable Checks from This BP':'Endorsable Checks'};
+ const card=(title:string,fields:string[],className?:string)=><RecordInformationCard title={title}><Descriptions className={className} layout="horizontal" column={{xs:1,sm:2,lg:3}} items={fields.map(field=>({key:field,label:fieldLabels[field]||field,children:show(field)}))}/></RecordInformationCard>;
  const activity=customer.activity||[];
  return <div className="picking-page picking-detail customer-detail">
-  <RecordDetailHeader title={customer.name} subtitle={customer.alternate} reference={<Typography.Text copyable={{text:customer.id}}>{customer.id}</Typography.Text>} icon={<UserOutlined/>} status={{text:customer.status,tone:customer.status==='Active'?'success':'default'}} actions={<><Button type="primary" icon={<EditOutlined/>} onClick={()=>{form.setFieldsValue({name:customer.name,alternate:customer.alternate,contact:value('Contact Name'),phone:value('Phone1')});setEditing(true)}}>Edit</Button><Button icon={<RiseOutlined/>} onClick={()=>setPromoting(true)}>Promote Customer</Button></>} tabs={[{key:'details',label:'Details',icon:<FileTextOutlined/>},{key:'addresses',label:`Address (${customer.addresses.length})`},{key:'sales',label:'Sales Terms'},{key:'assignment',label:'Sales Assignment'},{key:'merchandising',label:'Merchandising'},{key:'visits',label:'Visits'},{key:'photos',label:`Photos (${customer.photos?.length||0})`,icon:<PictureOutlined/>},{key:'attachments',label:`Attachments (${customer.attachments?.length||0})`,icon:<PaperClipOutlined/>},{key:'activity',label:`Activity Log (${activity.length})`,icon:<ClockCircleOutlined/>}]} activeTab={tab} onTabChange={setTab}/>
+  <RecordDetailHeader identityLabel="Business information" referenceLabel="Customer ID" titleLabel="Business Name (English)" subtitleLabel="Business Name (Khmer)" title={customer.name} subtitle={customer.alternate} reference={<Typography.Text copyable={{text:customer.id}}>{customer.id}</Typography.Text>} icon={<UserOutlined/>} status={{text:customer.status,tone:customer.status==='Active'?'success':'default'}} actions={detailConfig?.hideActions?undefined:<><Button type="primary" icon={<EditOutlined/>} onClick={()=>{form.setFieldsValue({name:customer.name,alternate:customer.alternate,contact:value('Contact Name'),phone:value('Phone1')});setEditing(true)}}>Edit</Button><Button icon={<RiseOutlined/>} onClick={()=>setPromoting(true)}>Promote Customer</Button></>} tabs={detailConfig?.tabs||[{key:'details',label:'Details',icon:<FileTextOutlined/>},{key:'addresses',label:`Address (${customer.addresses.length})`},{key:'sales',label:'Sales Terms'},{key:'assignment',label:'Sales Assignment'},{key:'merchandising',label:'Agreement'},{key:'visits',label:'Visits'},{key:'photos',label:`Photos (${customer.photos?.length||0})`,icon:<PictureOutlined/>},{key:'attachments',label:`Attachments (${customer.attachments?.length||0})`,icon:<PaperClipOutlined/>},{key:'activity',label:`Activity Log (${activity.length})`,icon:<ClockCircleOutlined/>}]} activeTab={tab} onTabChange={setTab}/>
   {tab==='details'&&<>
    <div className="customer-owner-information"><RecordInformationCard title="Owner information">
     <Descriptions layout="horizontal" column={{xs:1,sm:2,lg:3}} items={[
@@ -59,14 +52,6 @@ export default function CustomerDetail({ customer, customers, onSave }: { custom
      {key:'contactKhPhone',label:'Phone',children:renderPhones(value('Phone2'))},
     ]}/>
    </RecordInformationCard></div>
-   <RecordInformationCard title="Profile information">
-    <Descriptions layout="horizontal" column={{xs:1,sm:2,lg:3}} items={[
-     {key:'code',label:'Customer Code',children:customer.id||'—'},
-     {key:'payment',label:'Payment Term',children:show('Payment Terms')},
-     {key:'defaultAddress',label:'Default Address',span:3,children:show('Default Address')==='—'?['House No','Street No','Street Name','Village','Commune','District','Province'].map(field=>value(field)).filter(v=>v!==''&&v!=null).join(', ')||'—':show('Default Address')},
-    ]}/>
-   </RecordInformationCard>
-   {card('Contract information',['Contract Status','Contract Type','Contract Code','Contract Period','Budget Code','Term'])}
    <div className="customer-outlet-information"><RecordInformationCard title="Outlet information">
     <Descriptions layout="horizontal" column={{xs:1,sm:2,lg:3}} items={[
      {key:'customerType',label:'Customer Type',children:customer.type||show('Customer Type')},
@@ -80,9 +65,13 @@ export default function CustomerDetail({ customer, customers, onSave }: { custom
      {key:'closedDate',label:'Closed Date',children:show('Closed Date')},
     ]}/>
    </RecordInformationCard></div>
+   {additionalDetails}
   </>}
+  {detailConfig&&tab==='request'&&additionalDetails}
+  {detailConfig&&tab==='purchasing'&&<RecordInformationCard title="Purchase expectations"><Descriptions className="customer-purchase-information" column={{xs:1,sm:2}} items={[{key:'frequency',label:'Purchase Frequency',children:show('Frequency of Purchase')},{key:'remarks',label:'Remarks',children:show('Remarks')}]}/></RecordInformationCard>}
+  {detailConfig&&tab==='documents'&&additionalDetails}
   {tab==='sales'&&<div className="customer-group-navigation no-print"><Segmented aria-label="Sales terms sections" value={salesView} onChange={setSalesView} options={[{value:'terms',label:'Credit & Payment Terms'},{value:'bank',label:'Bank Accounts'}]}/></div>}
-  {tab==='merchandising'&&<div className="customer-group-navigation no-print"><Segmented aria-label="Merchandising sections" value={merchandisingView} onChange={setMerchandisingView} options={[{value:'posm',label:'POSM'},{value:'space',label:'Space Reserve'}]}/></div>}
+  {tab==='merchandising'&&<div className="customer-group-navigation no-print"><Segmented aria-label="Agreement sections" value={merchandisingView} onChange={setMerchandisingView} options={[{value:'posm',label:'POSM'},{value:'space',label:'Space Reserve'}]}/></div>}
   {tab==='visits'&&<div className="customer-group-navigation no-print"><Segmented aria-label="Visit sections" value={visitsView} onChange={setVisitsView} options={[{value:'plan',label:'Planned Visits'},{value:'schedule',label:'Recurring Schedule'}]}/></div>}
   {tab==='assignment'&&<RecordInformationCard title="Sales Assignment"><Descriptions layout="horizontal" column={{xs:1,sm:2,lg:3}} items={[
     {key:'salesperson',label:'Salesperson',children:['Salesperson Code','Salesperson Name'].map(field=>value(field)).filter(v=>v!==''&&v!=null).join(' · ')||'—'},
@@ -94,7 +83,7 @@ export default function CustomerDetail({ customer, customers, onSave }: { custom
   {tab==='sales'&&salesView==='terms'&&<>
    {card('Credit & Payment Terms',['Payment Terms','Price List','Credit Limit','Commitment Limit','Effective Discount Groups','Effective Price'],'customer-credit-terms')}
    {card('Delivery & Check Settings',['Allow Partial Delivery of Sales Order','Allow Partial Delivery per Row','Endorsable Checks from This BP'],'customer-delivery-settings')}
-   <RecordInformationCard title="Tax Information"><Descriptions className="customer-tax-information" layout="horizontal" column={{xs:1,sm:2,lg:3}} items={[{key:'vat',label:'VAT / tax registration number',children:show('VAT')}]}/></RecordInformationCard>
+   <RecordInformationCard title="Tax Information"><Descriptions className="customer-tax-information" layout="horizontal" column={{xs:1,sm:2,lg:3}} items={[{key:'vat',label:'VAT / Tax No',children:show('VAT')}]}/></RecordInformationCard>
   </>}
   {tab==='merchandising'&&merchandisingView==='posm'&&<CustomerPosm customer={customer} onSave={onSave}/>}
   {tab==='merchandising'&&merchandisingView==='space'&&<CustomerSpaceReserve customer={customer} onSave={onSave}/>}
@@ -103,7 +92,7 @@ export default function CustomerDetail({ customer, customers, onSave }: { custom
   {tab==='sales'&&salesView==='bank'&&<RecordInformationCard title={<span className="customer-bank-title"><BankOutlined/> Customer Bank Accounts <span className="customer-bank-count">(0)</span></span>} actions={<><Tooltip title="Requires a connected bank account service"><Button type="primary" icon={<SyncOutlined/>} disabled>Sync Bank Accounts</Button></Tooltip><Button icon={<ReloadOutlined/>} onClick={()=>message.info('No bank accounts are available in this demo dataset.')}>Refresh</Button></>}><Table rowKey="id" size="small" scroll={{x:800}} pagination={false} dataSource={[]} columns={[{title:'Bank',dataIndex:'bank',width:140},{title:'Account Number',dataIndex:'number',width:190},{title:'Account Name',dataIndex:'name'},{title:'Source',dataIndex:'source',width:120},{title:'Status',dataIndex:'status',width:120}]} locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No active bank accounts for this customer"/>}}/></RecordInformationCard>}
   {tab==='addresses'&&<CustomerAddresses customer={customer} customers={customers}/>}
   {tab==='photos'&&<CustomerPhotos customer={customer} onSave={onSave}/>}
-  {tab==='attachments'&&<CustomerAttachments customer={customer} onSave={onSave}/>}
+  {tab==='attachments'&&<>{attachmentDetails}<CustomerAttachments customer={customer} onSave={onSave}/></>}
   {tab==='activity'&&<ActivityLog entries={activity}/>}
   <Modal title="Promote Customer" open={promoting} onCancel={()=>setPromoting(false)} footer={<Button onClick={()=>setPromoting(false)}>Close</Button>}>
    <Descriptions column={1} items={[{key:'customer',label:'Customer',children:customer.name},{key:'code',label:'Customer code',children:customer.id},{key:'type',label:'Current type',children:customer.type}]}/>

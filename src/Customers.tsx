@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Badge, Button, Input, Pagination, Select, Table, Tabs, Tooltip } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { ArrowLeftOutlined, EnvironmentOutlined, ExportOutlined, FileSearchOutlined, ImportOutlined, ReloadOutlined, SearchOutlined, SwapOutlined, SyncOutlined, UnorderedListOutlined } from '@ant-design/icons';
@@ -15,14 +15,34 @@ import type { ActivityEntry } from './components/ActivityLog';
 import './picking.css';
 import './customers.css';
 import customerData from './data/customers.json';
+import { applyCustomerEdits, getCustomerEdits, type CustomerEdits } from './customerEdits';
 
 export type Customer = { photos?: CustomerPhoto[]; attachments?: CustomerAttachment[]; posm?: PosmItem[]; spaceReserves?: SpaceReserveItem[]; codeHistory?: CodeChange[]; activity?: ActivityEntry[]; id: string; name: string; alternate: string; type: string; region: string; salesperson: string; channel: string; outlet: string; status: string; fields: Record<string, string | number>; addresses: Record<string, string | number>[] };
 
+const recordKey = (customer:Customer)=>String(customer.fields['Source Form No']||customer.id);
+
 const listKeys = ['id','name','alternate','type','region','salesperson','channel','outlet','status'] as const;
 
-export default function Customers({ onBack }: { onBack: () => void }) {
+export default function Customers({ onBack, listTitle = 'Customer List', initialCustomers = customerData, renderDetail }: { onBack: () => void; listTitle?: string; initialCustomers?: Customer[]; renderDetail?: (customer:Customer,customers:Customer[],onSave:(customer:Customer)=>void)=>ReactNode }) {
+ const workspace=useRef<HTMLDivElement>(null);
+ useLayoutEffect(()=>{
+  const element=workspace.current;
+  const tabs=element?.querySelector<HTMLElement>(':scope > .picking-record-tabs');
+  if(!element||!tabs)return;
+  const updateOffset=()=>element.style.setProperty('--customer-tabs-height',`${tabs.getBoundingClientRect().height}px`);
+  updateOffset();
+  const observer=new ResizeObserver(updateOffset);
+  observer.observe(tabs);
+  return()=>observer.disconnect();
+ },[]);
  const [mapsOpen,setMapsOpen]=useState(false);
- const [customers,setCustomers]=useState<Customer[]>(customerData);
+ const [customerEdits,setCustomerEdits]=useState<Record<string,CustomerEdits>>({});
+ const customers=initialCustomers.map(customer=>applyCustomerEdits(customer,customerEdits[recordKey(customer)]));
+ const saveCustomer=(updated:Customer)=>{
+  const key=recordKey(updated);
+  const source=initialCustomers.find(customer=>recordKey(customer)===key);
+  if(source)setCustomerEdits(edits=>({...edits,[key]:getCustomerEdits(source,updated)}));
+ };
  const [query,setQuery]=useState(''); const [customerGroup,setCustomerGroup]=useState('All'); const [region,setRegion]=useState<string>(); const [advanced,setAdvanced]=useState(false); const [page,setPage]=useState(1); const [pageSize,setPageSize]=useState(20);
  const [salesperson,setSalesperson]=useState<string[]>();
  const [subSection,setSubSection]=useState<string[]>();
@@ -60,8 +80,8 @@ export default function Customers({ onBack }: { onBack: () => void }) {
  const activeSorter=sort.key&&sort.order?sorters[sort.key]:compareSubSection;
  const sorted=[...filtered].sort((a,b)=>(sort.order==='descend'?-1:1)*activeSorter(a,b));
  const paged=sorted.slice((page-1)*pageSize,page*pageSize);
- const current=customers.find(c=>c.id===active);
- const review=(c:Customer)=>{setOpen(ids=>ids.includes(c.id)?ids:[...ids,c.id]);setActive(c.id)};
+ const current=customers.find(c=>recordKey(c)===active);
+ const review=(c:Customer)=>{setOpen(ids=>ids.includes(recordKey(c))?ids:[...ids,recordKey(c)]);setActive(recordKey(c))};
  const exportList=()=>{const keys=listKeys;const csv=[keys,...sorted.map(c=>keys.map(k=>c[k]))].map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='customers.csv';a.click();URL.revokeObjectURL(url)};
  const columns:ColumnsType<Customer>=[
   {title:'ID',key:'id',dataIndex:'id',width:135,sortOrder:sort.key==='id'?sort.order:null,sorter:true,render:(_,c)=><Button type="link" className="customer-reference" icon={<ExportOutlined/>} onClick={()=>review(c)}>{c.id}</Button>},
@@ -79,14 +99,14 @@ export default function Customers({ onBack }: { onBack: () => void }) {
   {title:'Province',key:'province',width:150,sortOrder:sort.key==='province'?sort.order:null,sorter:true,render:(_,c)=>c.fields['Province']||'—'},
   {title:'District',key:'district',width:180,sortOrder:sort.key==='district'?sort.order:null,sorter:true,render:(_,c)=>c.fields['District']||'—'},
   {title:'Create Date',key:'createDate',width:140,sortOrder:sort.key==='createDate'?sort.order:null,sorter:true,render:(_,c)=>c.fields['Opening Date']||'—'},
-  {title:'Status',key:'status',dataIndex:'status',width:110,sortOrder:sort.key==='status'?sort.order:null,sorter:true,render:value=><Badge status={value==='Active'?'success':'default'} text={value}/>},
+  {title:'Status',key:'status',dataIndex:'status',width:110,sortOrder:sort.key==='status'?sort.order:null,sorter:true,render:value=><Badge status={value==='Active'?'success':'default'} text={value||'—'}/>},
  ];
- return <div className={`picking-page picking-workspace customer-workspace${active==='list'?' customer-list-active':''}`}><CustomerListMap customers={filtered} allCustomers={customers} open={mapsOpen} onClose={()=>setMapsOpen(false)}/>
-  <div className="picking-list-heading no-print"><div className="picking-list-title"><Button icon={<ArrowLeftOutlined/>} aria-label="Back to CRM" onClick={onBack}/><h1>Customer List</h1></div><div className="picking-actions">
+ return <div ref={workspace} className={`picking-page picking-workspace customer-workspace${active==='list'?' customer-list-active':''}`}><CustomerListMap customers={filtered} allCustomers={customers} open={mapsOpen} onClose={()=>setMapsOpen(false)}/>
+  <div className="picking-list-heading no-print"><div className="picking-list-title"><Button icon={<ArrowLeftOutlined/>} aria-label="Back to CRM" onClick={onBack}/><h1>{listTitle}</h1></div><div className="picking-actions">
     <Button icon={<EnvironmentOutlined/>} onClick={()=>setMapsOpen(true)}>Maps</Button>
     {[{label:'Sync',icon:<SyncOutlined/>},{label:'Import',icon:<ImportOutlined/>}].map(action=><Tooltip key={action.label} title="Requires a connected customer API"><Button disabled icon={action.icon}>{action.label}</Button></Tooltip>)}
     <Button icon={<ExportOutlined/>} onClick={exportList}>Export</Button><Tooltip title="Requires a connected customer API"><Button disabled icon={<SwapOutlined/>}>Transfer SE</Button></Tooltip><Button type="primary" icon={<ReloadOutlined/>} aria-label="Reload customers" onClick={()=>{setQuery('');setRegion(undefined);setSalesperson(undefined);setSubSection(undefined);setCustomerGroup('All');setSort({key:'subSection',order:'ascend'});setPage(1)}}>Reload</Button></div></div>
-  <Tabs className="picking-record-tabs no-print" type="editable-card" hideAdd activeKey={active} onChange={key=>{setActive(key)}} onEdit={(key,action)=>{if(action==='remove'){setOpen(ids=>ids.filter(id=>id!==key));if(active===key)setActive('list')}}} items={[{key:'list',label:<><UnorderedListOutlined/> Customer List</>,closable:false},...open.map(id=>({key:id,label:customers.find(c=>c.id===id)?.name||id,closable:true}))]}/>
+  <Tabs className="picking-record-tabs no-print" type="editable-card" hideAdd activeKey={active} onChange={key=>{setActive(key)}} onEdit={(key,action)=>{if(action==='remove'){setOpen(ids=>ids.filter(id=>id!==key));if(active===key)setActive('list')}}} items={[{key:'list',label:<><UnorderedListOutlined/> {listTitle}</>,closable:false},...open.map(id=>({key:id,label:customers.find(c=>recordKey(c)===id)?.name||id,closable:true}))]}/>
   <div hidden={active!=='list'} className="customer-list-view"><section className="picking-list-panel">
    <div className="picking-list-controls"><div className="customer-toolbar"><div className="customer-search"><Input aria-label="Search customers" placeholder="Customer number, name or salesperson" allowClear suffix={<SearchOutlined/>} value={query} onChange={e=>{setQuery(e.target.value);setPage(1)}}/><Button icon={<FileSearchOutlined/>} aria-label="Toggle region filter" aria-expanded={advanced} onClick={()=>setAdvanced(!advanced)}/></div>
    <CheckboxFilter className="customer-salesperson-filter" label="Filter by salesperson" placeholder="All salespeople" value={salesperson} onChange={value=>{setSalesperson(value);setPage(1)}} options={[...new Set(customers.map(c=>c.salesperson).filter(Boolean))].sort((a,b)=>a.localeCompare(b)).map(value=>({value,label:value}))}/>
@@ -94,8 +114,8 @@ export default function Customers({ onBack }: { onBack: () => void }) {
    </div>
    {advanced&&<Select className="customer-region" aria-label="Region" placeholder="All regions" allowClear value={region} onChange={v=>{setRegion(v);setPage(1)}} options={[...new Set(customers.map(c=>c.region).filter(Boolean))].sort().map(value=>({value,label:value}))}/>}
    <div className="customer-status-bar"><div className="picking-status-tabs" role="group" aria-label="Customer code group">{['All','SD','C','L','P'].map(value=><Button key={value} className={customerGroup===value?'active':''} aria-pressed={customerGroup===value} onClick={()=>{setCustomerGroup(value);setPage(1)}}>{value}<span>{customers.filter(c=>value==='All'||c.id.toUpperCase().startsWith(value)).length}</span></Button>)}</div><Pagination className="customer-top-pagination no-print" current={page} pageSize={pageSize} total={sorted.length} onChange={(p,size)=>{setPage(p);setPageSize(size)}} showSizeChanger pageSizeOptions={[10,20,50,100]} showTotal={(total,range)=>`${range[0]}-${range[1]} of ${total} items`}/></div></div>
-   <Table rowKey="id" size="small" columns={columns} dataSource={paged} scroll={{x:1500,y:'60vh'}} pagination={false} onChange={(_,__,sorter)=>{const currentSorter=Array.isArray(sorter)?sorter[0]:sorter;setSort(currentSorter?.order?{key:String(currentSorter.columnKey||''),order:currentSorter.order}:{});}}/>
+   <Table rowKey={recordKey} size="small" columns={columns} dataSource={paged} scroll={{x:1500,y:'60vh'}} pagination={false} onChange={(_,__,sorter)=>{const currentSorter=Array.isArray(sorter)?sorter[0]:sorter;setSort(currentSorter?.order?{key:String(currentSorter.columnKey||''),order:currentSorter.order}:{});}}/>
   </section></div>
-  {current&&<CustomerDetail key={current.id} customer={current} customers={customers} onSave={updated=>setCustomers(rows=>rows.map(row=>row.id===updated.id?updated:row))}/>}
+  {current&&(renderDetail?<div key={recordKey(current)}>{renderDetail(current,customers,saveCustomer)}</div>:<CustomerDetail key={recordKey(current)} customer={current} customers={customers} onSave={saveCustomer}/>)}
  </div>;
 }
