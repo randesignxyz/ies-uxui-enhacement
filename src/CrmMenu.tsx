@@ -13,7 +13,7 @@ export const crmTools = [
   { name: 'Gratis Configuration', description: 'Gratis Configuration List', icon: SettingOutlined },
   { name: 'Terms', description: 'Terms List', icon: FileTextOutlined, expandable: true },
   { name: 'Sales Organization Hierarchy', description: 'Filter records by sales organization hierarchy.', icon: ApartmentOutlined },
-  { name: 'Register Customer', description: 'Register Customer List', icon: SolutionOutlined, expandable: true },
+  { name: 'Register Customer', description: 'Customer registration requests', icon: SolutionOutlined, expandable: true },
   { name: 'Shipping Address', description: 'Specify the delivery address for shipments.', icon: TeamOutlined },
   { name: 'Share Customer', description: 'Original owner of the shared customer record.', icon: ShareAltOutlined },
   { name: 'Verified Location', description: 'Location has been checked and confirmed for accuracy', icon: AuditOutlined },

@@ -42,4 +42,4 @@ Keep card design consistent across modules: white background, subtle border, sha
 
 - Global pagination standard: 32px page buttons and 32px page-size selector, with the primary gold active state. Use ConfigProvider Pagination tokens and shared styles; do not add module-specific pagination sizing.
 
-- Customer List 2 must reuse Customer List 1's shared `CustomerDetail` component and preserve the same detail tab order, behavior, and styling: Details, Address (count), Sales Terms, Sales Assignment, Agreement, Visits, Photos (count), Attachments (count), and Activity Log (count). Retain registration-specific information within the shared layout; do not replace it with a separate simplified tab layout.
+- Customer List 2 must reuse Customer List 1's shared `CustomerDetail` component and preserve the same detail tab order, behavior, and styling: General, Address (count), Sales Terms, Sales Assignment, Agreement, Photos (count), Attachments (count), and Activity Log (count). Retain registration-specific information within the shared layout; do not replace it with a separate simplified tab layout.

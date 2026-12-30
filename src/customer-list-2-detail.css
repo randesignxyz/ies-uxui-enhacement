@@ -20,7 +20,7 @@
 .customer-request-grid>.ant-descriptions:nth-child(1) {--request-label-width: 96px}
 .customer-request-grid>.ant-descriptions:nth-child(2) {--request-label-width: 76px}
 .customer-request-grid>.ant-descriptions:nth-child(3) {--request-label-width: 104px}
-.customer-detail .customer-list-2-detail .customer-request-grid .ant-descriptions .ant-descriptions-item-label {
+.customer-detail .customer-list-2-detail .picking-information-card .customer-request-grid .ant-descriptions .ant-descriptions-item-label {
  width: var(--request-label-width);
  flex: 0 0 var(--request-label-width);
  white-space: nowrap;
@@ -31,7 +31,15 @@
  .customer-request-grid>.ant-descriptions:nth-child(n) {--request-label-width: 104px}
 }
 
+.customer-detail .customer-se-update-information.ant-descriptions {
+ --profile-label-1: 104px;
+ --profile-label-2: 136px;
+ --profile-mobile-label: 136px;
+}
+
 .customer-requirement-files{display:flex;align-items:center;gap:8px;min-width:0}
 .customer-requirement-file-links{display:flex;flex:1;flex-direction:column;gap:4px;min-width:0}
 .customer-requirement-files>.ant-btn{flex-shrink:0}
 .customer-requirement-files a{display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+
+.customer-purchase-table .ant-table-cell:nth-child(n+3){font-variant-numeric:tabular-nums}

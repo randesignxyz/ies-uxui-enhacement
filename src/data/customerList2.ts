@@ -25,8 +25,8 @@ export const customerList2Source = [
 
 // Request metadata is retained without treating it as customer master data.
 export const customerList2Data: Customer[] = customerList2Source.map(([form,customer,business,requester,requested,posted])=>({
- id:`C${customer}`,name:business,alternate:'',type:'Direct',region:'',salesperson:'',channel:'',outlet:'',status:'',addresses:[],
- fields:{'Source Form No':`RC-${form}`,'Customer Code':`C${customer}`,'Business Name':business,'Customer Type':'Direct','Requested By':requester,'Requested Date':`2026-12-${requested}`,'Request Status':'Submitted','Workflow Status':'Approved','SAP Posted Date':`2026-12-${posted}`,'SAP Status':'Posted'},
+ id:`C${customer}`,name:business,alternate:'',type:'C',region:'',salesperson:'',channel:'',outlet:'',status:'',addresses:[],
+ fields:{'Source Form No':`RC-${form}`,'Customer Code':`C${customer}`,'Business Name':business,'Customer Type':'C','Requested By':requester,'Requested Date':`2026-12-${requested}`,'Request Status':'Submitted','Workflow Status':'Approved','SAP Posted Date':`2026-12-${posted}`,'SAP Status':'Posted'},
 }));
 
 const amory=customerList2Data.find(customer=>customer.fields['Source Form No']==='RC-002505')!;
@@ -70,4 +70,18 @@ for (const customer of customerList2Data) {
   'Payment Terms': customer.fields['Payment Term'] || '',
   'Price List': customer.fields['Price & Trade'] || '',
  });
+}
+
+// A source request is an activity reference; its full details belong to registration.
+for (const customer of customerList2Data) {
+ const requestId=String(customer.fields['Source Form No']||'');
+ const requestedAt=String(customer.fields['Requested Date']||'');
+ if(!requestId||!requestedAt)continue;
+ customer.activity=[{
+  action:'Customer registration requested',
+  at:requestedAt,
+  by:String(customer.fields['Requester Name']||customer.fields['Requested By']||'—'),
+  description:String(customer.fields['Purpose']||'Customer registration request'),
+  relatedRecord:{module:'customer-registration',id:requestId},
+ },...(customer.activity||[])];
 }

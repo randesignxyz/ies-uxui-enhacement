@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { Checkbox, Empty, Input, Popover } from 'antd';
-import { SearchOutlined } from '@ant-design/icons';
+import { DownOutlined } from '@ant-design/icons';
 
 type Option={value:string;label:string};
 export default function CheckboxFilter({options,value,onChange,placeholder,label,className}:{options:Option[];value?:string[];onChange:(value:string[]|undefined)=>void;placeholder:string;label:string;className?:string}) {
@@ -15,6 +15,6 @@ export default function CheckboxFilter({options,value,onChange,placeholder,label
   <div className="checkbox-filter-options">{visible.length?visible.map(option=><div className="checkbox-filter-option" key={option.value}><Checkbox checked={selected.includes(option.value)} onChange={event=>update(event.target.checked?[...selected,option.value]:selected.filter(item=>item!==option.value))}>{option.label}</Checkbox></div>):<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No matches"/>}</div>
  </div>;
  return <Popover content={content} trigger="click" placement="bottomLeft" open={open} onOpenChange={next=>{setOpen(next);if(!next)setSearch('')}} overlayInnerStyle={{padding:0}}>
-  <Input className={className} aria-label={label} role="combobox" aria-expanded={open} aria-controls={id} aria-haspopup="dialog" placeholder={placeholder} value={open?search:summary} suffix={<SearchOutlined/>} onFocus={()=>{setSearch('');setOpen(true)}} onChange={event=>{setSearch(event.target.value);setOpen(true)}} onKeyDown={event=>{if(event.key==='Escape')setOpen(false);if(event.key==='ArrowDown'){event.preventDefault();setOpen(true)}}}/>
+  <Input className={className} aria-label={label} role="combobox" aria-expanded={open} aria-controls={id} aria-haspopup="dialog" placeholder={placeholder} value={open?search:summary} suffix={<DownOutlined style={{fontSize:12}}/>} onFocus={()=>{setSearch('');setOpen(true)}} onChange={event=>{setSearch(event.target.value);setOpen(true)}} onKeyDown={event=>{if(event.key==='Escape')setOpen(false);if(event.key==='ArrowDown'){event.preventDefault();setOpen(true)}}}/>
  </Popover>;
 }

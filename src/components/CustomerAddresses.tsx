@@ -3,8 +3,8 @@ import { Button, Descriptions, Empty, Slider, Switch, Typography, Tooltip, messa
 import { AimOutlined, CopyOutlined, EnvironmentOutlined, ExportOutlined } from '@ant-design/icons';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { RecordInformationCard } from './RecordDetail';
-import type { Customer } from '../Customers';
+import { RecordInformationCard, MissingValue } from './RecordDetail';
+import { formatCustomerType, type Customer } from '../Customers';
 
 type Address = Customer['addresses'][number];
 type Point = {lat:number;lng:number};
@@ -50,25 +50,26 @@ export default function CustomerAddresses({customer,customers}:{customer:Custome
  const [mapVisible,setMapVisible]=useState(false);
  const [messageApi,messageContext]=message.useMessage();
  const copyMapLink=async(url:string)=>{try{await navigator.clipboard.writeText(url);messageApi.success('Map link copied')}catch{messageApi.error('Unable to copy map link. Please try again.')}};
- const billing=customer.addresses.filter(a=>a.Account==='Billing');
+ const billingAllowed=formatCustomerType(customer.type||customer.fields['Customer Type'])!=='L'&&!customer.id.trim().toUpperCase().startsWith('L');
+ const billing=billingAllowed?customer.addresses.filter(a=>a.Account==='Billing'):[];
  const shipping=customer.addresses.filter(a=>a.Account==='Shipping').sort((a,b)=>String(a['Billing/Shipping Address']||'').localeCompare(String(b['Billing/Shipping Address']||''),'en',{numeric:true,sensitivity:'base'}));
- const locations=useMemo(()=>customer.addresses.filter(address=>address.Account==='Billing'||address.Account==='Shipping').flatMap(address=>{const point=addressPoint(address);return point?[{point,label:`${address.Account} · ${address['Billing/Shipping Address']||'Address'}`}]:[]}),[customer.addresses]);
+ const locations=useMemo(()=>customer.addresses.filter(address=>(billingAllowed&&address.Account==='Billing')||address.Account==='Shipping').flatMap(address=>{const point=addressPoint(address);return point?[{point,label:`${address.Account} · ${address['Billing/Shipping Address']||'Address'}`}]:[]}),[customer.addresses,billingAllowed]);
  const render=(address:Address,index:number)=>{
   const addressKey=`${address.Account}-${address['Billing/Shipping Address']}-${index}`;
   const title=String(address['Billing/Shipping Address']||'').trim()||`${address.Account} address`;
   const point=addressPoint(address);
-  const fullAddress=['House No','Street No','Street Name','Village','Commune','District','Province'].map(key=>String(address[key]||'').trim()).filter(Boolean).join(', ');
+  const fullAddress=String(address['Full address']||'').trim()||['House No','Street No','Street Name','Village','Commune','District','Province'].map(key=>String(address[key]||'').trim()).filter(Boolean).join(', ');
   const location=point?`${point.lat},${point.lng}`:fullAddress;
   const mapUrl=location?`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`:'';
-  return <section key={addressKey} className="customer-shipping-entry" aria-label={title}><div className="customer-shipping-entry-header"><h3>{title}</h3><span className="customer-full-address-actions no-print"><Tooltip title={mapUrl?'Copy map link':'No location supplied for this address'}><span><Button size="small" icon={<CopyOutlined/>} aria-label={`Copy map link for ${address.Account}: ${title}`} disabled={!mapUrl} onClick={()=>void copyMapLink(mapUrl)}/></span></Tooltip><Tooltip title={mapUrl?'View on map (opens in a new tab)':'No location supplied for this address'}><span><Button size="small" icon={<EnvironmentOutlined/>} aria-label={`View ${address.Account}: ${title} on map (opens in a new tab)`} disabled={!mapUrl} href={mapUrl||undefined} target="_blank" rel="noopener noreferrer"/></span></Tooltip></span></div><Descriptions layout="horizontal" column={{xs:1,sm:2,lg:3}} items={[{key:'fullAddress',label:'Full Address',span:{xs:1,sm:2,lg:2},children:fullAddress||'—'},{key:'Hotspot',label:'Hotspot',span:{xs:1,sm:2,lg:1},children:address.Hotspot||'—'},{key:'Direction',label:'Direction',span:{xs:1,sm:1,lg:2},children:address.Direction||'—'},{key:'coordinates',label:'Coordinates',children:address['Mapping Coordinate']||'—'}]}/></section>;
+  return <section key={addressKey} className="customer-shipping-entry" aria-label={title}><div className="customer-shipping-entry-header"><h3>{title}</h3><span className="customer-full-address-actions no-print"><Tooltip title={mapUrl?'Copy map link':'No location supplied for this address'}><span><Button size="small" icon={<CopyOutlined/>} aria-label={`Copy map link for ${address.Account}: ${title}`} disabled={!mapUrl} onClick={()=>void copyMapLink(mapUrl)}/></span></Tooltip><Tooltip title={mapUrl?'View on map (opens in a new tab)':'No location supplied for this address'}><span><Button size="small" icon={<EnvironmentOutlined/>} aria-label={`View ${address.Account}: ${title} on map (opens in a new tab)`} disabled={!mapUrl} href={mapUrl||undefined} target="_blank" rel="noopener noreferrer"/></span></Tooltip></span></div><Descriptions layout="horizontal" column={{xs:1,sm:2,lg:3}} items={[{key:'fullAddress',label:'Full Address',span:{xs:1,sm:2,lg:2},children:fullAddress||<MissingValue/>},{key:'Hotspot',label:'Hotspot',span:{xs:1,sm:2,lg:1},children:address.Hotspot||<MissingValue/>},{key:'Direction',label:'Direction',span:{xs:1,sm:1,lg:2},children:address.Direction&&String(address.Direction).trim()!=='0'?address.Direction:<MissingValue/>},{key:'coordinates',label:'Coordinates',children:address['Mapping Coordinate']||<MissingValue/>}]}/></section>;
  };
  const group=(name:string,addresses:Address[])=><RecordInformationCard title={`${name} Addresses (${addresses.length})`}>
   {addresses.length?<div className="customer-shipping-group">{addresses.map(render)}</div>:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`No ${name.toLowerCase()} addresses supplied`}/>}
  </RecordInformationCard>;
  return <>
   {messageContext}
-  <div className="customer-address-map-toolbar no-print"><Tooltip title={locations.length?undefined:'No valid address coordinates supplied'}><span className="customer-map-toggle"><EnvironmentOutlined/><span>Map View</span><Switch size="small" checked={mapVisible&&locations.length>0} disabled={!locations.length} aria-label="Map View for all billing and shipping addresses" onChange={setMapVisible}/></span></Tooltip></div>
-  {mapVisible&&locations.length>0&&<div className="customer-address-shared-map"><RecordInformationCard title="Address Map"><OutletMap point={locations[0].point} customer={customer} customers={customers} locations={locations} label="All billing and shipping address locations" mapTitle={`Billing & shipping locations (${locations.length})`}/>{locations.length<billing.length+shipping.length&&<p className="customer-shipping-map-note">{billing.length+shipping.length-locations.length} address(es) without valid coordinates cannot be shown on the map.</p>}</RecordInformationCard></div>}
-  {group('Billing',billing)}{group('Shipping',shipping)}
+  <div className="customer-address-map-toolbar no-print"><Tooltip title={locations.length?undefined:'No valid address coordinates supplied'}><span className="customer-map-toggle"><EnvironmentOutlined/><span>Map View</span><Switch size="small" checked={mapVisible&&locations.length>0} disabled={!locations.length} aria-label={billingAllowed?'Map View for all billing and shipping addresses':'Map View for shipping addresses'} onChange={setMapVisible}/></span></Tooltip></div>
+  {mapVisible&&locations.length>0&&<div className="customer-address-shared-map"><RecordInformationCard title="Address Map"><OutletMap point={locations[0].point} customer={customer} customers={customers} locations={locations} label={billingAllowed?'All billing and shipping address locations':'All shipping address locations'} mapTitle={billingAllowed?`Billing & shipping locations (${locations.length})`:`Shipping locations (${locations.length})`}/>{locations.length<billing.length+shipping.length&&<p className="customer-shipping-map-note">{billing.length+shipping.length-locations.length} address(es) without valid coordinates cannot be shown on the map.</p>}</RecordInformationCard></div>}
+  {billingAllowed&&group('Billing',billing)}{group('Shipping',shipping)}
  </>;
 }
